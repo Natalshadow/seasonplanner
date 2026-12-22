@@ -283,42 +283,55 @@ def draw_slot(c, draw_fn, rx, ry):
     crop_marks(c, rx, ry, rw, rh)
 
 
-def impose_all(path, full_pages, rotate_back=False):
-    # File order: sheet 1 front, sheet 1 back, sheet 2 front, sheet 2 back, ...
-    # Odd file pages = all fronts, even file pages = all backs.
-    # Printing this file twice (odd pages, then even pages, same stack) gives the full notebook.
-    fronts = [(str(i + 1), full_pages[i][1]) for i in range(0, len(full_pages), 2)]
-    backs = [(str(i + 2), full_pages[i + 1][1]) for i in range(0, len(full_pages), 2)]
-    c = canvas.Canvas(path, pagesize=(A4W, A4H))
-    rx = (A4W - H) / 2
-    total_h = W * 2 + GAP
-    base = (A4H - total_h) / 2
-    bottom_ry = base
-    top_ry = base + W + GAP
-    n_sheets = len(fronts) // 2
+def impose_all(path, full_pages, rotate_inner=False):
+    # Saddle-stitch booklet imposition: ONE notebook page per half of an A4 LANDSCAPE sheet.
+    # Each sheet has an OUTER side and an INNER side; sheets are folded on the middle
+    # dashed line, nested outermost -> innermost, and stapled through the fold.
+    # File order: sheet 1 outer, sheet 1 inner, sheet 2 outer, sheet 2 inner, ...
+    # Odd file pages = all outer sides, even file pages = all inner sides.
+    N = len(full_pages)
+    n_sheets = N // 4
+    A4L_W, A4L_H = A4H, A4W  # landscape
+    c = canvas.Canvas(path, pagesize=(A4L_W, A4L_H))
+    total_w = 2 * W + GAP
+    rx = (A4L_W - total_w) / 2
+    ry = (A4L_H - H) / 2
+    right_x = rx + W + GAP
+    fold_x = A4L_W / 2
     for k in range(n_sheets):
-        for side in ("FRONT", "BACK"):
-            pair = fronts[2 * k:2 * k + 2] if side == "FRONT" else backs[2 * k:2 * k + 2]
-            file_page = 2 * k + (1 if side == "FRONT" else 2)
-            rotate = rotate_back and side == "BACK"
+        sides = [
+            ("OUTER", N - 2 * k, 2 * k + 1, 2 * k + 1),
+            ("INNER", 2 * k + 2, N - 2 * k - 1, 2 * k + 2),
+        ]
+        for side, left_num, right_num, file_page in sides:
+            left_fn = full_pages[left_num - 1][1]
+            right_fn = full_pages[right_num - 1][1]
+            rotate = rotate_inner and side == "INNER"
             if rotate:
                 c.saveState()
-                c.translate(A4W, A4H)
+                c.translate(A4L_W, A4L_H)
                 c.rotate(180)
             c.setFillColor(INK)
-            c.setFont("Helvetica", 6.5)
-            label = "FILE PAGE %d - SHEET %d - %s / %s PASS - TOP SLOT = NOTEBOOK PAGE %s - BOTTOM SLOT = NOTEBOOK PAGE %s" % (
-                file_page, k + 1, side, "ODD" if side == "FRONT" else "EVEN", pair[0][0], pair[1][0])
-            c.drawString(rx, A4H - 28, label)
+            c.setFont("Helvetica", 7)
+            label = "FILE PAGE %d - SHEET %d - %s - LEFT = NOTEBOOK PAGE %d - RIGHT = NOTEBOOK PAGE %d" % (
+                file_page, k + 1, side, left_num, right_num)
+            c.drawString(rx, A4L_H - 15, label)
             c.setFont("Helvetica", 6)
-            c.drawString(rx, 22, "Cut on crop marks and dashed line. Rotate each cut page 90 deg clockwise. Stack top slot, then bottom slot.")
-            draw_slot(c, pair[0][1], rx, top_ry)
-            draw_slot(c, pair[1][1], rx, bottom_ry)
+            c.drawString(rx, 10, "Fold on dashed line, trim on crop marks. Nest sheets 1 (outermost) to 32, staple through fold.")
+            c.saveState()
+            c.translate(rx, ry)
+            left_fn(c)
+            c.restoreState()
+            c.saveState()
+            c.translate(right_x, ry)
+            right_fn(c)
+            c.restoreState()
+            crop_marks(c, rx, ry, W, H)
+            crop_marks(c, right_x, ry, W, H)
             c.setStrokeColor(MID)
             c.setLineWidth(0.4)
             c.setDash(3, 3)
-            cut_y = bottom_ry + W + GAP / 2
-            c.line(rx, cut_y, rx + H, cut_y)
+            c.line(fold_x, ry - 8, fold_x, ry + H + 8)
             c.setDash()
             if rotate:
                 c.restoreState()
@@ -355,7 +368,7 @@ def main():
     print("PREVIEW PAGES:", len(preview_fns))
 
     impose_all(os.path.join(OUT, "print_all.pdf"), full_pages)
-    impose_all(os.path.join(OUT, "print_all_rot180.pdf"), full_pages, rotate_back=True)
+    impose_all(os.path.join(OUT, "print_all_rot180.pdf"), full_pages, rotate_inner=True)
 
     for f in sorted(os.listdir(OUT)):
         print(f)
