@@ -9,6 +9,7 @@ Notebook page size: **5.1 × 7.5 in** (exact Endless Explorer dimensions). Print
 - `print_even.pdf` — A4 sheets, back side (even notebook pages).
 - `print_even_rot180.pdf` — same as even, rotated 180° (use if backs print upside down).
 - `generate.py` — regenerates everything (requires reportlab).
+- `print_guide.py` — interactive step-by-step printing guide. Run `python print_guide.py` and press Enter between steps; it walks you through the duplex test, cutting, stacking and binding.
 
 ## Printing (EcoTank, manual duplex)
 1. Printer settings: A4, **Actual size / 100%**, single-sided, no "fit to page".
