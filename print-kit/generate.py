@@ -1,6 +1,6 @@
 from reportlab.pdfgen import canvas
 from reportlab.lib.colors import Color
-from datetime import date
+from datetime import date, timedelta
 import calendar
 import os
 
@@ -18,6 +18,7 @@ WEEKEND = Color(0.955, 0.955, 0.955)
 SEASON_START = date(2026, 12, 21)
 SEASON_END = date(2027, 3, 20)
 TOTAL_DAYS = (SEASON_END - SEASON_START).days + 1
+DAYS = [SEASON_START + timedelta(days=i) for i in range(TOTAL_DAYS)]
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
 os.makedirs(OUT, exist_ok=True)
@@ -29,6 +30,54 @@ def season_day(d):
 
 def season_week(d):
     return (d - SEASON_START).days // 7 + 1
+
+
+def week_bounds(n):
+    start = SEASON_START + timedelta(weeks=n - 1)
+    end = min(start + timedelta(days=6), SEASON_END)
+    return start, end
+
+
+def page_header(c, title, right2, title_font=18):
+    c.setFillColor(INK)
+    c.setFont("Helvetica-Bold", title_font)
+    c.drawString(M, H - M - 18, title)
+    c.setFont("Helvetica", 7)
+    c.drawRightString(W - M, H - M - 10, "WINTER 2026-27")
+    c.drawRightString(W - M, H - M - 22, right2)
+    c.setStrokeColor(INK)
+    c.setLineWidth(0.8)
+    c.line(M, H - M - 30, W - M, H - M - 30)
+
+
+def footer(c, left):
+    c.setStrokeColor(INK)
+    c.setLineWidth(0.6)
+    c.line(M, 42, W - M, 42)
+    c.setFillColor(INK)
+    c.setFont("Helvetica-Bold", 7)
+    c.drawString(M, 30, left)
+    c.setFont("Helvetica", 7)
+    c.drawRightString(W - M, 30, "WINTER 2026-27")
+
+
+def section(c, label, top_y, n_lines, step=22, numbered=False):
+    c.setFillColor(INK)
+    c.setFont("Helvetica-Bold", 8)
+    c.drawString(M, top_y, label)
+    c.setStrokeColor(LIGHT)
+    c.setLineWidth(0.4)
+    y = top_y - 16
+    for i in range(n_lines):
+        x0 = M
+        if numbered:
+            c.setFillColor(INK)
+            c.setFont("Helvetica", 8)
+            c.drawString(M, y, "%d." % (i + 1))
+            x0 = M + 16
+        c.line(x0, y, W - M, y)
+        y -= step
+    return y
 
 
 def draw_daily(c, d):
@@ -66,27 +115,11 @@ def draw_daily(c, d):
         c.line(M, y, W - M, y)
         y -= 20
 
-    c.setStrokeColor(INK)
-    c.setLineWidth(0.6)
-    c.line(M, 42, W - M, 42)
-    c.setFillColor(INK)
-    c.setFont("Helvetica-Bold", 7)
-    c.drawString(M, 30, "WEEK %d - DAILY" % season_week(d))
-    c.setFont("Helvetica", 7)
-    c.drawRightString(W - M, 30, "WINTER 2026-27")
+    footer(c, "WEEK %d - DAILY" % season_week(d))
 
 
 def draw_month(c, year, month):
-    c.setFillColor(INK)
-    c.setFont("Helvetica-Bold", 18)
-    c.drawString(M, H - M - 18, "%s %d" % (calendar.month_name[month].upper(), year))
-    c.setFont("Helvetica", 7)
-    c.drawRightString(W - M, H - M - 10, "WINTER 2026-27")
-    c.drawRightString(W - M, H - M - 22, "MONTHLY OVERVIEW")
-
-    c.setStrokeColor(INK)
-    c.setLineWidth(0.8)
-    c.line(M, H - M - 30, W - M, H - M - 30)
+    page_header(c, "%s %d" % (calendar.month_name[month].upper(), year), "MONTHLY OVERVIEW")
 
     weeks = calendar.monthcalendar(year, month)
     rows = len(weeks)
@@ -97,6 +130,7 @@ def draw_month(c, year, month):
     row_h = grid_h / rows
     col_w = (W - 2 * M) / cols
 
+    c.setFillColor(INK)
     c.setFont("Helvetica-Bold", 6.5)
     for i, name in enumerate(["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]):
         cx = M + i * col_w + col_w / 2
@@ -140,14 +174,91 @@ def draw_month(c, year, month):
                 c.line(cx + 3, y, cx + col_w - 3, y)
                 y -= 12
 
-    c.setStrokeColor(INK)
-    c.setLineWidth(0.6)
-    c.line(M, 40, W - M, 40)
-    c.setFillColor(INK)
-    c.setFont("Helvetica-Bold", 7)
-    c.drawString(M, 28, "MONTHLY CALENDAR")
-    c.setFont("Helvetica", 7)
-    c.drawRightString(W - M, 28, "WINTER 2026-27")
+    footer(c, "MONTHLY CALENDAR")
+
+
+def draw_objectives(c, year, month):
+    title = "%s %d" % (calendar.month_name[month].upper(), year)
+    page_header(c, title, "MONTHLY OBJECTIVES")
+    y = H - M - 48
+    y = section(c, "INTENTION / THEME", y, 2, step=24)
+    y = section(c, "TOP 3 OBJECTIVES", y - 12, 3, step=26, numbered=True)
+    y = section(c, "KEY DATES & COMMITMENTS", y - 12, 4)
+    section(c, "HABITS TO TRACK", y - 12, 3)
+    footer(c, "MONTHLY OBJECTIVES")
+
+
+def draw_month_debrief(c, year, month):
+    title = "%s %d" % (calendar.month_name[month].upper(), year)
+    page_header(c, title, "MONTHLY DEBRIEF")
+    y = H - M - 48
+    y = section(c, "OBJECTIVES SCORECARD", y, 3, step=24, numbered=True)
+    y = section(c, "HIGHLIGHTS & LOWLIGHTS", y - 12, 3)
+    y = section(c, "LESSONS LEARNED", y - 12, 3)
+    section(c, "CARRY INTO NEXT MONTH", y - 12, 3)
+    footer(c, "MONTHLY DEBRIEF")
+
+
+def week_strip(c, start):
+    col_w = (W - 2 * M) / 7
+    x = M
+    for i in range(7):
+        d = start + timedelta(days=i)
+        if d > SEASON_END:
+            break
+        c.setStrokeColor(LIGHT)
+        c.setLineWidth(0.5)
+        c.rect(x, 442, col_w, 22, stroke=1, fill=0)
+        c.setFillColor(INK)
+        c.setFont("Helvetica-Bold", 6.5)
+        c.drawCentredString(x + col_w / 2, 450, "%s %d" % (d.strftime("%a").upper(), d.day))
+        x += col_w
+
+
+def draw_briefing(c, n):
+    start, end = week_bounds(n)
+    title = "WEEK %d - %s TO %s" % (n, start.strftime("%b %d").upper(), end.strftime("%b %d").upper())
+    page_header(c, title, "WEEKLY BRIEFING", title_font=16)
+    week_strip(c, start)
+    y = 428
+    y = section(c, "WEEK INTENTION", y, 2)
+    y = section(c, "LINK TO MONTHLY OBJECTIVES", y - 12, 2)
+    y = section(c, "TOP 3 THIS WEEK", y - 12, 3, step=24, numbered=True)
+    section(c, "APPOINTMENTS & KEY DATES", y - 12, 3)
+    footer(c, "WEEK %d - WEEKLY BRIEFING" % n)
+
+
+def draw_weekly_debrief(c, n):
+    start, end = week_bounds(n)
+    title = "WEEK %d - %s TO %s" % (n, start.strftime("%b %d").upper(), end.strftime("%b %d").upper())
+    page_header(c, title, "WEEKLY DEBRIEF", title_font=16)
+    week_strip(c, start)
+    y = 428
+    y = section(c, "WINS", y, 3)
+    y = section(c, "WHAT DIDN'T WORK", y - 12, 3)
+    y = section(c, "OBJECTIVES CHECK", y - 12, 3, numbered=True)
+    section(c, "CARRY INTO NEXT WEEK", y - 12, 3)
+    footer(c, "WEEK %d - WEEKLY DEBRIEF" % n)
+
+
+def build_full_pages():
+    pages = []
+    total_weeks = season_week(SEASON_END)
+    for d in DAYS:
+        if d == SEASON_START or d.day == 1:
+            pages.append(("calendar", (lambda c, y=d.year, m=d.month: draw_month(c, y, m))))
+            pages.append(("objectives", (lambda c, y=d.year, m=d.month: draw_objectives(c, y, m))))
+        if (d - SEASON_START).days % 7 == 0:
+            n = season_week(d)
+            pages.append(("briefing", (lambda c, n=n: draw_briefing(c, n))))
+        pages.append(("daily", (lambda c, d=d: draw_daily(c, d))))
+        if (d - SEASON_START).days % 7 == 6 or d == SEASON_END:
+            n = season_week(d)
+            pages.append(("weekly_debrief", (lambda c, n=n: draw_weekly_debrief(c, n))))
+        if d.day == calendar.monthrange(d.year, d.month)[1] or d == SEASON_END:
+            pages.append(("month_debrief", (lambda c, y=d.year, m=d.month: draw_month_debrief(c, y, m))))
+    assert len([p for p in pages if p[0] == "briefing"]) == total_weeks
+    return pages
 
 
 def crop_marks(c, rx, ry, rw, rh):
@@ -173,8 +284,6 @@ def draw_slot(c, draw_fn, rx, ry):
 
 
 def impose(path, pages, side_label, rotate180=False):
-    # pages: list of (label, draw_fn) in notebook order for this pass.
-    # Each A4 sheet carries 2 notebook pages: first in TOP slot, second in BOTTOM slot.
     c = canvas.Canvas(path, pagesize=(A4W, A4H))
     rx = (A4W - H) / 2
     total_h = W * 2 + GAP
@@ -210,31 +319,40 @@ def impose(path, pages, side_label, rotate180=False):
 
 
 def main():
-    preview_pages = [
-        lambda c: draw_month(c, 2026, 12),
-        lambda c: draw_daily(c, date(2026, 12, 21)),
-        lambda c: draw_daily(c, date(2026, 12, 22)),
-        lambda c: draw_month(c, 2027, 1),
-        lambda c: draw_daily(c, date(2027, 1, 1)),
-        lambda c: draw_month(c, 2027, 2),
-        lambda c: draw_month(c, 2027, 3),
-        lambda c: draw_daily(c, date(2027, 3, 20)),
-    ]
+    full_pages = build_full_pages()
+    print("TOTAL NOTEBOOK PAGES:", len(full_pages))
+    kinds = {}
+    for kind, _ in full_pages:
+        kinds[kind] = kinds.get(kind, 0) + 1
+    print("PAGE TYPES:", kinds)
 
-    c = canvas.Canvas(os.path.join(OUT, "preview.pdf"), pagesize=(W, H))
-    for fn in preview_pages:
+    c = canvas.Canvas(os.path.join(OUT, "notebook.pdf"), pagesize=(W, H))
+    for _, fn in full_pages:
         fn(c)
         c.showPage()
     c.save()
 
-    odd_numbered = [(str(i + 1), preview_pages[i]) for i in range(0, len(preview_pages), 2)]
-    even_numbered = [(str(i + 2), preview_pages[i + 1]) for i in range(0, len(preview_pages), 2)]
+    preview_fns = []
+    seen = set()
+    for kind, fn in full_pages:
+        if kind not in seen:
+            preview_fns.append(fn)
+            seen.add(kind)
+    preview_fns.append((lambda c: draw_daily(c, SEASON_END)))
+    c = canvas.Canvas(os.path.join(OUT, "preview.pdf"), pagesize=(W, H))
+    for fn in preview_fns:
+        fn(c)
+        c.showPage()
+    c.save()
+    print("PREVIEW PAGES:", len(preview_fns))
+
+    odd_numbered = [(str(i + 1), full_pages[i][1]) for i in range(0, len(full_pages), 2)]
+    even_numbered = [(str(i + 2), full_pages[i + 1][1]) for i in range(0, len(full_pages), 2)]
 
     impose(os.path.join(OUT, "print_odd.pdf"), odd_numbered, "FRONT / ODD PASS")
     impose(os.path.join(OUT, "print_even.pdf"), even_numbered, "BACK / EVEN PASS")
     impose(os.path.join(OUT, "print_even_rot180.pdf"), even_numbered, "BACK / EVEN PASS", rotate180=True)
 
-    print("TOTAL_DAYS", TOTAL_DAYS)
     for f in sorted(os.listdir(OUT)):
         print(f)
 
