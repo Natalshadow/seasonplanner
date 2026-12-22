@@ -283,38 +283,46 @@ def draw_slot(c, draw_fn, rx, ry):
     crop_marks(c, rx, ry, rw, rh)
 
 
-def impose(path, pages, side_label, rotate180=False):
+def impose_all(path, full_pages, rotate_back=False):
+    # File order: sheet 1 front, sheet 1 back, sheet 2 front, sheet 2 back, ...
+    # Odd file pages = all fronts, even file pages = all backs.
+    # Printing this file twice (odd pages, then even pages, same stack) gives the full notebook.
+    fronts = [(str(i + 1), full_pages[i][1]) for i in range(0, len(full_pages), 2)]
+    backs = [(str(i + 2), full_pages[i + 1][1]) for i in range(0, len(full_pages), 2)]
     c = canvas.Canvas(path, pagesize=(A4W, A4H))
     rx = (A4W - H) / 2
     total_h = W * 2 + GAP
     base = (A4H - total_h) / 2
     bottom_ry = base
     top_ry = base + W + GAP
-    for k in range(0, len(pages), 2):
-        sheet = k // 2 + 1
-        pair = pages[k:k + 2]
-        if rotate180:
-            c.saveState()
-            c.translate(A4W, A4H)
-            c.rotate(180)
-        c.setFillColor(INK)
-        c.setFont("Helvetica", 6.5)
-        label = "SHEET %d - %s - TOP SLOT = NOTEBOOK PAGE %s - BOTTOM SLOT = NOTEBOOK PAGE %s" % (
-            sheet, side_label, pair[0][0], pair[1][0])
-        c.drawString(rx, A4H - 28, label)
-        c.setFont("Helvetica", 6)
-        c.drawString(rx, 22, "Cut on crop marks and dashed line. Rotate each cut page 90 deg clockwise. Stack top slot, then bottom slot.")
-        draw_slot(c, pair[0][1], rx, top_ry)
-        draw_slot(c, pair[1][1], rx, bottom_ry)
-        c.setStrokeColor(MID)
-        c.setLineWidth(0.4)
-        c.setDash(3, 3)
-        cut_y = bottom_ry + W + GAP / 2
-        c.line(rx, cut_y, rx + H, cut_y)
-        c.setDash()
-        if rotate180:
-            c.restoreState()
-        c.showPage()
+    n_sheets = len(fronts) // 2
+    for k in range(n_sheets):
+        for side in ("FRONT", "BACK"):
+            pair = fronts[2 * k:2 * k + 2] if side == "FRONT" else backs[2 * k:2 * k + 2]
+            file_page = 2 * k + (1 if side == "FRONT" else 2)
+            rotate = rotate_back and side == "BACK"
+            if rotate:
+                c.saveState()
+                c.translate(A4W, A4H)
+                c.rotate(180)
+            c.setFillColor(INK)
+            c.setFont("Helvetica", 6.5)
+            label = "FILE PAGE %d - SHEET %d - %s / %s PASS - TOP SLOT = NOTEBOOK PAGE %s - BOTTOM SLOT = NOTEBOOK PAGE %s" % (
+                file_page, k + 1, side, "ODD" if side == "FRONT" else "EVEN", pair[0][0], pair[1][0])
+            c.drawString(rx, A4H - 28, label)
+            c.setFont("Helvetica", 6)
+            c.drawString(rx, 22, "Cut on crop marks and dashed line. Rotate each cut page 90 deg clockwise. Stack top slot, then bottom slot.")
+            draw_slot(c, pair[0][1], rx, top_ry)
+            draw_slot(c, pair[1][1], rx, bottom_ry)
+            c.setStrokeColor(MID)
+            c.setLineWidth(0.4)
+            c.setDash(3, 3)
+            cut_y = bottom_ry + W + GAP / 2
+            c.line(rx, cut_y, rx + H, cut_y)
+            c.setDash()
+            if rotate:
+                c.restoreState()
+            c.showPage()
     c.save()
 
 
@@ -346,12 +354,8 @@ def main():
     c.save()
     print("PREVIEW PAGES:", len(preview_fns))
 
-    odd_numbered = [(str(i + 1), full_pages[i][1]) for i in range(0, len(full_pages), 2)]
-    even_numbered = [(str(i + 2), full_pages[i + 1][1]) for i in range(0, len(full_pages), 2)]
-
-    impose(os.path.join(OUT, "print_odd.pdf"), odd_numbered, "FRONT / ODD PASS")
-    impose(os.path.join(OUT, "print_even.pdf"), even_numbered, "BACK / EVEN PASS")
-    impose(os.path.join(OUT, "print_even_rot180.pdf"), even_numbered, "BACK / EVEN PASS", rotate180=True)
+    impose_all(os.path.join(OUT, "print_all.pdf"), full_pages)
+    impose_all(os.path.join(OUT, "print_all_rot180.pdf"), full_pages, rotate_back=True)
 
     for f in sorted(os.listdir(OUT)):
         print(f)
