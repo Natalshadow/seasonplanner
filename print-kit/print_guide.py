@@ -76,9 +76,10 @@ def main():
 
     section("STEP 5 - Stack the pages in reading order")
     print("Because the leaves are cut individually (not folded signatures), order is simply 1, 2, 3, 4...")
+    print("On each printed side (rotated upright), the left page is earlier than the right page.")
     print("For each A4 sheet, in sheet order 1 to 32:")
-    print("  1. top-slot leaf (odd notebook page on front, even on back)")
-    print("  2. bottom-slot leaf")
+    print("  1. bottom-slot leaf (the earlier leaf)")
+    print("  2. top-slot leaf (the later leaf)")
     print("Each sheet's top margin labels which notebook pages are in each slot.")
     pause("Stack all leaves in that order")
 

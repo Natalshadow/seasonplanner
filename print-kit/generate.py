@@ -298,7 +298,14 @@ def impose_all(path, full_pages, rotate_back=False):
     n_sheets = len(fronts) // 2
     for k in range(n_sheets):
         for side in ("FRONT", "BACK"):
-            pair = fronts[2 * k:2 * k + 2] if side == "FRONT" else backs[2 * k:2 * k + 2]
+            source = fronts if side == "FRONT" else backs
+            # After cutting and rotating upright, the bottom slot is on the LEFT
+            # and the top slot on the RIGHT. Put the earlier page in the bottom
+            # slot so every printed side reads chronologically left to right.
+            # Leaves: bottom slot = earlier leaf, top slot = later leaf.
+            # Stack bottom-slot leaf first, then top-slot leaf.
+            top = source[2 * k + 1]
+            bottom = source[2 * k]
             file_page = 2 * k + (1 if side == "FRONT" else 2)
             rotate = rotate_back and side == "BACK"
             if rotate:
@@ -308,12 +315,12 @@ def impose_all(path, full_pages, rotate_back=False):
             c.setFillColor(INK)
             c.setFont("Helvetica", 6.5)
             label = "FILE PAGE %d - SHEET %d - %s / %s PASS - TOP SLOT = NOTEBOOK PAGE %s - BOTTOM SLOT = NOTEBOOK PAGE %s" % (
-                file_page, k + 1, side, "ODD" if side == "FRONT" else "EVEN", pair[0][0], pair[1][0])
+                file_page, k + 1, side, "ODD" if side == "FRONT" else "EVEN", top[0], bottom[0])
             c.drawString(rx, A4H - 28, label)
             c.setFont("Helvetica", 6)
-            c.drawString(rx, 22, "Cut on crop marks and dashed line. Rotate each cut page 90 deg clockwise. Stack top slot, then bottom slot.")
-            draw_slot(c, pair[0][1], rx, top_ry)
-            draw_slot(c, pair[1][1], rx, bottom_ry)
+            c.drawString(rx, 22, "Cut on crop marks and dashed line. Rotate each cut page 90 deg clockwise. Stack bottom slot, then top slot.")
+            draw_slot(c, top[1], rx, top_ry)
+            draw_slot(c, bottom[1], rx, bottom_ry)
             c.setStrokeColor(MID)
             c.setLineWidth(0.4)
             c.setDash(3, 3)
